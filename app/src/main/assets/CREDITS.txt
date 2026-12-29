@@ -1,0 +1,9 @@
+ASCII Midnight for Android
+New Year ball drop, city and fireworks by dcatlin7921.
+Based on the Android live wallpaper framework of ASCII Spruce
+https://github.com/dcatlin7921/ascii-spruce
+
+Inspiration and original 3D ASCII Christmas Tree by Jesse C. Hale (JesseCHale)
+https://github.com/JesseCHale/HaleHound-ASCII-Tree
+The original copyright and MIT license are included in LICENSE.txt.
+HaleHound is a trademark of Jesse C. Hale. This is an independent project.
