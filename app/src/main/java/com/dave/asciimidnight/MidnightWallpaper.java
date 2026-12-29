@@ -207,7 +207,7 @@ public final class MidnightWallpaper extends WallpaperService {
             long start = SystemClock.uptimeMillis();
             try {
                 if (!window.ready()) window.open(surface);
-                scene.draw(window.sprites, System.currentTimeMillis());
+                window.sprites.draw(scene.render(System.currentTimeMillis()));
                 window.present();
                 lastPresentNanos = System.nanoTime();
                 retryMs = FIRST_RETRY_MS;

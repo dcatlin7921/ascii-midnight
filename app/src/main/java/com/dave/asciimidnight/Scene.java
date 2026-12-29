@@ -14,24 +14,23 @@ final class Scene {
     private final Marquee sign = new Marquee();
     private ZoneId zone;
     private long checkedZone;
-    int width, height;
-    float x, radius, unit, seconds, landing;
+    private AsciiFrame screen;
+    int center, landing;
+    float radius, seconds;
 
     void resize(int w, int h) {
-        width = w;
-        height = h;
-        x = w * .5f;
-        unit = Math.min(h / 1000f, w / 510f);
-        radius = Math.min(h * .165f, w * .322f);
-        landing = h * .607f;
-        city.resize(w, h, unit);
+        if (screen != null && screen.width == w && screen.height == h) return;
+        screen = new AsciiFrame(w, h);
+        center = screen.cols / 2;
+        landing = Math.round(.605f * screen.rows);
+        radius = Math.min(21.25f, .25f * screen.rows);
     }
 
     void tap(float px, float py, long now) {
-        if (width > 0 && height > 0) fireworks.tap(px / width, py / height, now);
+        if (screen != null) fireworks.tap(px / screen.width, py / screen.height, now);
     }
 
-    void draw(Sprites b, long now) {
+    AsciiFrame render(long now) {
         if (zone == null || now < checkedZone || now - checkedZone >= 1000) {
             zone = ZoneId.systemDefault();
             checkedZone = now;
@@ -39,19 +38,22 @@ final class Scene {
         clock.update(now, zone);
         // The light cycles use a bounded wall-clock phase to retain sub-second precision.
         seconds = Math.floorMod(now, 640_000L) * .001f;
-        float start = height * .113f + radius;
-        float y = start + (landing - radius - start) * clock.drop;
+        float halfHeight = radius / AsciiFrame.ASPECT;
+        float start = screen.rows * .108f + halfHeight;
+        float y = start + (landing - 1 - halfHeight - start) * clock.drop;
         float flash = clock.seconds < 0 ? 0 : sat(1 - clock.seconds * 1.35f);
-        b.begin(width, height);
-        city.sky(b, this, flash);
-        fireworks.sky(b, this, now);
-        city.buildings(b, this);
-        sign.tower(b, this);
-        ball.draw(b, x, y, radius, seconds, flash);
-        sign.board(b, this, flash);
-        fireworks.foreground(b, this);
-        b.flush();
+        screen.clear();
+        city.sky(screen, this, flash);
+        fireworks.sky(screen, this, now);
+        city.buildings(screen, this);
+        fireworks.confetti(screen, this);
+        sign.tower(screen, this);
+        ball.draw(screen, center, y, radius, seconds, flash);
+        sign.board(screen, this, flash);
+        return screen;
     }
+
+    static int light(int rgb, float level) { return mix(0, rgb, level); }
 
     static float sin(double angle) { return (float)Math.sin(angle); }
     static float cos(double angle) { return (float)Math.cos(angle); }

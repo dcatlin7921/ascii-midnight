@@ -1,10 +1,12 @@
 # ASCII Midnight · New Year’s live wallpaper for Android
 
-A spinning ball of 500 crystal panels descends over a city of lights. Look closely for the ASCII characters on each face. At zero, the marquee lights up with the new year and fireworks fill the sky.
+A ball of moving text drops over a skyline of pipes, slashes and punctuation. At midnight the digits change to the new year and the sky fills with fireworks.
 
-**[Download the signed APK](https://github.com/dcatlin7921/ascii-midnight/releases/download/v1.0.0/ASCII-Midnight-1.0.0.apk)** · [Release notes and checksum](https://github.com/dcatlin7921/ascii-midnight/releases/tag/v1.0.0) · [Build from source](#build)
+Every frame is a [grid of printable ASCII](app/src/main/java/com/dave/asciimidnight/AsciiFrame.java). The rotating ball uses the weight of individual characters to show light and shadow. Follow the `@` and `#` highlights, then watch them fade through `+`, `:` and `.` as they turn away from the light. The same text can be printed in a terminal.
 
-<img src="app/src/main/res/drawable-nodpi/midnight_preview.webp" alt="A jewel-toned crystal ball over a gold 2027 sign, with turquoise and gold fireworks" width="248"> <img src="preview/drop.webp" alt="The last ten seconds of the ball drop and the fireworks at midnight" width="309">
+**[Latest published APK](https://github.com/dcatlin7921/ascii-midnight/releases/latest)** · [Build from source](#build)
+
+<img src="app/src/main/res/drawable-nodpi/midnight_preview.webp" alt="An ASCII sphere, two fireworks and a large 2027 made from number signs" width="248"> <img src="preview/drop.webp" alt="The last ten seconds of the ball drop and the fireworks at midnight" width="309">
 
 ## Set the wallpaper
 
@@ -45,6 +47,16 @@ The [clock tests](tests/ShowClockTest.java) run with JDK 17. They cover the ordi
 ```sh
 javac -d app/build/clock app/src/main/java/com/dave/asciimidnight/ShowClock.java tests/ShowClockTest.java
 java -cp app/build/clock com.dave.asciimidnight.ShowClockTest
+```
+
+### Print the scene without Android
+
+From the project root, these commands use only JDK 17. The first run checks that every cell is printable ASCII. The last command prints the same grid the wallpaper shows 812 milliseconds after midnight. Use a negative number such as `-5000` to see the countdown.
+
+```sh
+javac -d app/build/ascii -sourcepath app/src/main/java tests/AsciiFrameTest.java
+java -cp app/build/ascii com.dave.asciimidnight.AsciiFrameTest
+java -cp app/build/ascii com.dave.asciimidnight.AsciiFrameTest 812
 ```
 
 <details>

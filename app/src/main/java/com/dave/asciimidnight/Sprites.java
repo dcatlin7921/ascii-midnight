@@ -8,19 +8,15 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
-import android.graphics.Path;
-import android.graphics.RadialGradient;
-import android.graphics.Rect;
-import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.opengl.GLUtils;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.ShortBuffer;
 
-/** Indexed quads for type, lights and crystal faces. All vertices use screen pixels. */
+/** Draw one fixed-width font atlas over an empty terminal. No scene geometry lives here. */
 final class Sprites {
-    private static final int WHITE = 1, SOFT = 2, DISC = 3, STAR = 4;
+    private float advance;
     private static final int LIMIT = 16383, STRIDE = 16;
     private final ByteBuffer vertices = ByteBuffer.allocateDirect(LIMIT * 4 * STRIDE)
             .order(ByteOrder.nativeOrder());
@@ -110,13 +106,28 @@ final class Sprites {
         return id;
     }
 
-    void begin(int w, int h) {
+    void draw(AsciiFrame frame) {
+        int w = frame.width, h = frame.height;
+        glClearColor(.009f, .014f, .042f, 1);
+        glClear(GL_COLOR_BUFFER_BIT);
         vertices.clear();
         glViewport(0, 0, w, h);
         glUniform2f(viewport, w, h);
+        float pitch = frame.pitch, spacing = pitch * AsciiFrame.ASPECT;
+        float side = pitch * 60 / advance;
+        float top = (h - spacing * frame.rows) * .5f;
+        for (int y = 0, j = 0; y < frame.rows; y++) {
+            for (int x = 0; x < frame.cols; x++, j++) {
+                char ch = frame.text[j];
+                if (ch == ' ') continue;
+                float cx = (x + .5f) * pitch, cy = top + (y + .5f) * spacing;
+                glyph(ch, cx - side * .5f, cy - side * .5f, side, 0xff000000 | frame.rgb[j]);
+            }
+        }
+        flush();
     }
 
-    void flush() {
+    private void flush() {
         int bytes = vertices.position();
         if (bytes == 0) return;
         vertices.flip();
@@ -126,117 +137,34 @@ final class Sprites {
     }
 
     // Android's native little-endian integers appear as BGRA in the vertex buffer.
-    private static int tint(int rgb, float a) {
-        return (Math.round(Scene.sat(a) * 255) << 24) | (rgb & 0xffffff);
-    }
-
     private void vertex(float x, float y, int u, int v, int color) {
         vertices.putFloat(x).putFloat(y).putShort((short)u).putShort((short)v).putInt(color);
     }
 
-    private void reserve() {
+    private void glyph(char ch, float x, float y, float side, int color) {
         if (vertices.remaining() < 4 * STRIDE) flush();
+        int u = (ch & 15) * 64 + 2, v = (ch >> 4) * 64 + 2;
+        vertex(x, y, u, v, color);
+        vertex(x + side, y, u + 60, v, color);
+        vertex(x, y + side, u, v + 60, color);
+        vertex(x + side, y + side, u + 60, v + 60, color);
     }
 
-    private void sprite(int tile, float x, float y, float w, float h, int top, int bottom) {
-        reserve();
-        int u = (tile & 15) * 64 + 2, v = (tile >> 4) * 64 + 2;
-        vertex(x, y, u, v, top);
-        vertex(x + w, y, u + 60, v, top);
-        vertex(x, y + h, u, v + 60, bottom);
-        vertex(x + w, y + h, u + 60, v + 60, bottom);
-    }
-
-    void rect(float x, float y, float w, float h, int rgb, float a) {
-        int c = tint(rgb, a);
-        sprite(WHITE, x, y, w, h, c, c);
-    }
-
-    void gradient(float x, float y, float w, float h, int top, int bottom) {
-        sprite(WHITE, x, y, w, h, tint(top, 1), tint(bottom, 1));
-    }
-
-    private void tile(int id, float x, float y, float w, float h, int rgb, float a) {
-        if (a < .002f) return;
-        int c = tint(rgb, a);
-        sprite(id, x - w * .5f, y - h * .5f, w, h, c, c);
-    }
-
-    void glow(float x, float y, float w, float h, int rgb, float a) {
-        tile(SOFT, x, y, w, h, rgb, a);
-    }
-
-    void dot(float x, float y, float d, int rgb, float a) {
-        tile(DISC, x, y, d, d, rgb, a);
-    }
-
-    void star(float x, float y, float d, int rgb, float a) {
-        tile(STAR, x, y, d * .78f, d, rgb, a);
-    }
-
-    void glyph(float x, float y, float h, char ch, int rgb, float a) {
-        if (ch > ' ') tile(ch, x, y, h * 1.55f, h * 1.55f, rgb, a);
-    }
-
-    void label(float x, float y, float height, float spacing, String text, int color, float a) {
-        float left = x - (text.length() - 1) * spacing * .5f;
-        for (int i = 0; i < text.length(); i++)
-            glyph(left + i * spacing, y, height, text.charAt(i), color, a);
-    }
-
-    void tri(float x, float y, float u, float v, float s, float t,
-             int c1, int c2, int c3, float a) {
-        reserve();
-        vertex(x, y, 96, 32, tint(c1, a));
-        vertex(u, v, 96, 32, tint(c2, a));
-        int last = tint(c3, a);
-        vertex(s, t, 96, 32, last);
-        vertex(s, t, 96, 32, last);
-    }
-
-    void line(float x, float y, float u, float v, float width, int color, float a) {
-        trail(x, y, u, v, width, color, a, a);
-    }
-
-    void trail(float x, float y, float u, float v, float width, int color, float a, float b) {
-        float dx = u - x, dy = v - y;
-        float k = width * .5f / (float)Math.sqrt(.0001f + dx * dx + dy * dy);
-        float nx = -dy * k, ny = dx * k;
-        int from = tint(color, a), to = tint(color, b);
-        reserve();
-        vertex(x - nx, y - ny, 96, 32, from);
-        vertex(x + nx, y + ny, 96, 32, from);
-        vertex(u - nx, v - ny, 96, 32, to);
-        vertex(u + nx, v + ny, 96, 32, to);
-    }
-
-    private static Bitmap makeAtlas() {
+    private Bitmap makeAtlas() {
         Bitmap bitmap = Bitmap.createBitmap(1024, 512, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(bitmap);
-        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
         p.setColor(Color.WHITE);
         p.setTypeface(Typeface.create(Typeface.MONOSPACE, Typeface.BOLD));
-        p.setTextSize(49);
-        Rect box = new Rect();
-        for (int i = 33; i <= 126; i++) {
-            String s = String.valueOf((char)i);
-            p.getTextBounds(s, 0, 1, box);
-            c.drawText(s, (i % 16) * 64 + 32 - box.exactCenterX(),
-                    (i / 16) * 64 + 32 - box.exactCenterY(), p);
+        p.setTextSize(40);
+        p.setTextAlign(Paint.Align.CENTER);
+        p.setShadowLayer(3.7f, 0, 0, 0x75ffffff);
+        advance = p.measureText("M");
+        // Preserve a common baseline, even for periods, quotes and underscores.
+        float baseline = 32 - (p.ascent() + p.descent()) * .5f;
+        for (int ch = '!'; ch <= '~'; ch++) {
+            c.drawText(String.valueOf((char)ch), (ch & 15) * 64 + 32, (ch >> 4) * 64 + baseline, p);
         }
-        c.drawRect(64, 0, 128, 64, p);
-        c.drawCircle(224, 32, 27, p);
-        Path star = new Path();
-        star.moveTo(288, 2);
-        star.quadTo(289, 31, 318, 32);
-        star.quadTo(289, 33, 288, 62);
-        star.quadTo(287, 33, 258, 32);
-        star.quadTo(287, 31, 288, 2);
-        c.drawPath(star, p);
-        p.setShader(new RadialGradient(160, 32, 30,
-                new int[]{0xffffffff, 0xbaffffff, 0x40ffffff, 0x0affffff, 0},
-                new float[]{0, .14f, .45f, .78f, 1}, Shader.TileMode.CLAMP));
-        c.drawRect(128, 0, 192, 64, p);
         return bitmap;
     }
 }

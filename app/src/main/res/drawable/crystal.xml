@@ -1,11 +1,15 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#FFD066" android:pathData="M53,18h2v72h-2zM35,84h38v2H35zM42,80h24v2H42z"/>
-    <path android:fillColor="#3B3BD9" android:pathData="M54,27L69,32L78,45V60L69,73L54,78L39,73L30,60V45L39,32Z"/>
-    <path android:fillColor="#04B9FA" android:pathData="M54,27L39,32L30,45L44,62L54,39L69,32ZM78,45L64,62L78,60Z"/>
-    <path android:fillColor="#DBF9FF" android:pathData="M39,32L54,39L30,45ZM54,39L44,62L64,62Z"/>
-    <path android:fillColor="#E456AB" android:pathData="M54,78L44,62H64ZM64,62L78,60L69,73Z"/>
-    <path android:strokeWidth="1.1" android:strokeColor="#9AFBFF" android:pathData="M54,27L69,32L78,45V60L69,73L54,78L39,73L30,60V45L39,32ZM39,32L54,39L69,32M54,78L30,45L54,39L78,45ZM54,39L44,62L64,62Z"/>
-    <path android:fillColor="#FFF5B5" android:pathData="M70,21L72,31L82,33L72,35L70,45L68,35L58,33L68,31Z"/>
+    <!-- A parenthesized number sign between two asterisks. -->
+    <path android:strokeColor="#FFD17A" android:strokeWidth="2.6"
+        android:pathData="M54,21V33M48.8,24L59.2,30M59.2,24L48.8,30M54,75V87M48.8,78L59.2,84M59.2,78L48.8,84"/>
+    <path android:strokeColor="#65F6FF" android:strokeWidth="4.6"
+        android:pathData="M36,34Q19,54 36,74"/>
+    <path android:strokeColor="#FF7DB7" android:strokeWidth="4.6"
+        android:pathData="M72,34Q89,54 72,74"/>
+    <path android:strokeColor="#9CB3FF" android:strokeWidth="5.2"
+        android:pathData="M51,36L45,72M63,36L57,72"/>
+    <path android:strokeColor="#F4FAFF" android:strokeWidth="5.4"
+        android:pathData="M39,48H71M37,60H69"/>
 </vector>
