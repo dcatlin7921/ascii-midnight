@@ -6,6 +6,7 @@ package com.dave.asciimidnight;
 
 import android.app.WallpaperColors;
 import android.app.WallpaperManager;
+import android.content.Context;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.os.Bundle;
@@ -14,12 +15,14 @@ import android.os.HandlerThread;
 import android.os.PowerManager;
 import android.os.SystemClock;
 import android.service.wallpaper.WallpaperService;
+import android.text.format.DateFormat;
 import android.util.Log;
 import android.view.MotionEvent;
 import android.view.Surface;
 import android.view.SurfaceHolder;
 import android.view.ViewConfiguration;
 
+import java.time.ZoneId;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
@@ -35,7 +38,7 @@ public final class MidnightWallpaper extends WallpaperService {
         private Handler worker;
         private RenderLoop loop;
         private float downX, downY;
-        private long lastTap;
+        private TapSequence taps;
         private int slop;
         private boolean moving;
 
@@ -44,11 +47,14 @@ public final class MidnightWallpaper extends WallpaperService {
             holder.setFormat(PixelFormat.RGBA_8888);
             setOffsetNotificationsEnabled(false);
             setTouchEventsEnabled(true);
-            ViewConfiguration config = ViewConfiguration.get(getDisplayContext());
+            Context display = getDisplayContext();
+            ViewConfiguration config = ViewConfiguration.get(display);
             slop = config.getScaledTouchSlop();
+            taps = new TapSequence(ViewConfiguration.getDoubleTapTimeout(),
+                    config.getScaledDoubleTapSlop(), slop);
             thread.start();
             worker = new Handler(thread.getLooper());
-            worker.post(() -> loop = new RenderLoop(worker, getSystemService(PowerManager.class)));
+            worker.post(() -> loop = new RenderLoop(worker, display));
         }
 
         @Override public void onSurfaceChanged(SurfaceHolder holder, int format, int w, int h) {
@@ -63,6 +69,7 @@ public final class MidnightWallpaper extends WallpaperService {
         }
 
         @Override public void onVisibilityChanged(boolean visible) {
+            taps.reset();
             worker.post(() -> loop.setVisible(visible));
         }
 
@@ -110,9 +117,12 @@ public final class MidnightWallpaper extends WallpaperService {
                     downY = y;
                     moving = false;
                 }
+                case MotionEvent.ACTION_POINTER_DOWN -> moving = true;
                 case MotionEvent.ACTION_MOVE -> moving |= Math.hypot(x - downX, y - downY) >= slop;
                 case MotionEvent.ACTION_UP -> {
-                    if (!moving && Math.hypot(x - downX, y - downY) < slop) tap(x, y);
+                    if (!moving && Math.hypot(x - downX, y - downY) < slop
+                            && event.getEventTime() - event.getDownTime() < ViewConfiguration.getLongPressTimeout())
+                        tap(x, y, event.getEventTime(), false);
                 }
                 case MotionEvent.ACTION_CANCEL -> moving = true;
             }
@@ -120,15 +130,14 @@ public final class MidnightWallpaper extends WallpaperService {
 
         // Some launchers send a command, others relay MotionEvents, some do both.
         @Override public Bundle onCommand(String action, int x, int y, int z, Bundle extras, boolean result) {
-            if (WallpaperManager.COMMAND_TAP.equals(action)) tap(x, y);
+            if (WallpaperManager.COMMAND_TAP.equals(action)) tap(x, y, SystemClock.uptimeMillis(), true);
             return null;
         }
 
-        private void tap(float x, float y) {
-            long now = SystemClock.uptimeMillis();
-            if (now - lastTap < 100) return;
-            lastTap = now;
-            worker.post(() -> loop.scene.tap(x, y, System.currentTimeMillis()));
+        private void tap(float x, float y, long eventTime, boolean command) {
+            int n = taps.accept(eventTime, SystemClock.uptimeMillis(), x, y, command);
+            long now = SystemClock.elapsedRealtime();
+            if (n != 0) worker.post(() -> loop.scene.tap(x, y, now, n == 2));
         }
     }
 
@@ -137,22 +146,28 @@ public final class MidnightWallpaper extends WallpaperService {
         private static final int FIRST_RETRY_MS = 125, MAX_RETRY_MS = 4000;
         final Scene scene = new Scene();
         private final Handler handler;
+        private final Context display;
         private final PowerManager power;
         private final GlWindow window = new GlWindow();
         private Surface surface;
         private boolean visible;
         private long nextPowerCheck, lastPresentNanos;
+        private long clockSecond;
+        private ZoneId zone;
+        private boolean use24Hour;
         private int interval = 33, retryMs = FIRST_RETRY_MS;
 
-        RenderLoop(Handler handler, PowerManager power) {
+        RenderLoop(Handler handler, Context display) {
             this.handler = handler;
-            this.power = power;
+            this.display = display;
+            this.power = display.getSystemService(PowerManager.class);
         }
 
         void attach(Surface s, int w, int h) {
             detach();
             if (w <= 0 || h <= 0) return;
             surface = s;
+            zone = null;
             retryMs = FIRST_RETRY_MS;
             scene.resize(w, h);
             requestFrame();
@@ -169,6 +184,7 @@ public final class MidnightWallpaper extends WallpaperService {
             visible = value;
             nextPowerCheck = 0;
             if (visible) {
+                zone = null;
                 retryMs = FIRST_RETRY_MS;
                 requestFrame();
             } else {
@@ -207,7 +223,13 @@ public final class MidnightWallpaper extends WallpaperService {
             long start = SystemClock.uptimeMillis();
             try {
                 if (!window.ready()) window.open(surface);
-                window.sprites.draw(scene.render(System.currentTimeMillis()));
+                long now = System.currentTimeMillis();
+                if (zone == null || now / 1000 != clockSecond) {
+                    zone = ZoneId.systemDefault();
+                    use24Hour = DateFormat.is24HourFormat(display);
+                    clockSecond = now / 1000;
+                }
+                window.sprites.draw(scene.render(now, zone, use24Hour, SystemClock.elapsedRealtime()));
                 window.present();
                 lastPresentNanos = System.nanoTime();
                 retryMs = FIRST_RETRY_MS;

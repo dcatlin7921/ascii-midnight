@@ -9,6 +9,9 @@ final class AsciiFrame {
     final float pitch;
     final char[] text;
     final int[] rgb;
+    // One right-aligned run of text may use a larger font on wide displays.
+    int clockStart, clockEnd;
+    final float clockScale;
 
     AsciiFrame(int w, int h) {
         width = w;
@@ -17,6 +20,7 @@ final class AsciiFrame {
         cols = Math.min(321, Math.max(55, Math.round(w * 122f / h) | 1));
         pitch = (float)w / cols;
         rows = Math.max(1, Math.min(185, (int)(h / (pitch * ASPECT))));
+        clockScale = Math.min(2.2f, Math.max(1.1f, 1.4f * (float)Math.sqrt((double)w / h)));
         text = new char[rows * cols];
         rgb = new int[text.length];
     }

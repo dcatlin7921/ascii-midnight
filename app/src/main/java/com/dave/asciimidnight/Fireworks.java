@@ -5,13 +5,22 @@ import static com.dave.asciimidnight.Scene.*;
 /** Each rocket is a set of curved trails sampled in character cells. */
 final class Fireworks {
     private static final int[] COLORS = {0xffb638, 0x37efff, 0xff5784, 0xba81ff, 0xffcf52, 0x45ffb7};
+    private static final int[] BELLS = {0xffbb33, 0xffefaf, 0xff8244, 0xffda5c};
+    private static final float ORBIT_TIME = 2.4f;
     private static final String SPARKS = "*+x+*'o.";
     private static final String CONFETTI = "+*/%,\\'10";
     private final long[] times = new long[5];
     private final float[] tapX = new float[5], tapY = new float[5];
     private int next;
+    private long orbitStart = -1;
+    private float burstY;
 
-    void tap(float x, float y, long now) {
+    void tap(float x, float y, long now, boolean pair) {
+        if (pair) {
+            orbitStart = now;
+            burstY = -1;
+            return;
+        }
         tapX[next] = sat(x);
         tapY[next] = sat(y);
         times[next] = now;
@@ -20,6 +29,36 @@ final class Fireworks {
 
     void sky(AsciiFrame out, Scene s, long now) {
         float sec = s.clock.seconds;
+        if (s.clock.midnight || s.clock.beforeMidnight) {
+            // A matched pair of golden shells on each of the twelve strokes of midnight.
+            for (int bell = 0; bell < 12; bell++) {
+                float age = sec - bell;
+                if (age < -1.15f || age > 2.45f) continue;
+                float x = .13f + .23f * noise(134 + bell);
+                float y = .13f + .15f * noise(31 + bell * 3);
+                int ink = BELLS[bell % BELLS.length];
+                for (int side = 0; side < 2; side++)
+                    burst(out, side == 0 ? x : 1 - x, y, age, bell + side * 12, 1.03f, ink);
+            }
+        } else {
+            minuteBursts(out, sec);
+        }
+        if (!s.clock.midnight && (sec > 12 || sec < -2)) {
+            float age = (s.seconds % 4) - 1.15f;
+            int i = (int)(s.seconds * .25f);
+            if (age < 2.45f) burst(out, (i & 1) == 0 ? .16f : .84f,
+                    .166f + .246f * noise(i + 34), age, i, .68f, COLORS[i % COLORS.length]);
+        }
+        for (int i = 0; i < times.length; i++) {
+            long ms = now - times[i];
+            if (ms < 0 || ms > 2450 || times[i] == 0) continue;
+            float px = tapX[i], py = Math.min(.46f, Math.max(.062f, tapY[i]));
+            if (Math.abs(px - .5f) * out.cols < s.radius && py > .18f) py = .155f;
+            burst(out, px, py, ms * .001f, i + 19, .87f, COLORS[(i + 19) % COLORS.length]);
+        }
+    }
+
+    private void minuteBursts(AsciiFrame out, float sec) {
         for (int i = 0; i < 17; i++) {
             float start = i < 2 ? i * .17f : i * .68f - .03f;
             float age = sec - start;
@@ -30,25 +69,42 @@ final class Fireworks {
             if (i == 0) { x = .237f; y = .167f; }
             if (i == 1) { x = .78f; y = .217f; }
             if (i == 2 || i == 10) { x = .45f; y = .139f; }
-            burst(out, x, y, age, i, i < 2 ? 1 : .62f + noise(97 + i) * .44f);
-        }
-        if (sec > 12 || sec < -2) {
-            float age = (s.seconds % 4) - 1.15f;
-            int i = (int)(s.seconds * .25f);
-            if (age < 2.45f) burst(out, (i & 1) == 0 ? .16f : .84f,
-                    .166f + .246f * noise(i + 34), age, i, .68f);
-        }
-        for (int i = 0; i < times.length; i++) {
-            long ms = now - times[i];
-            if (ms < 0 || ms > 2450 || times[i] == 0) continue;
-            float px = tapX[i], py = Math.min(.46f, Math.max(.062f, tapY[i]));
-            if (Math.abs(px - .5f) * out.cols < s.radius && py > .18f) py = .155f;
-            burst(out, px, py, ms * .001f, i + 19, .87f);
+            burst(out, x, y, age, i, i < 2 ? 1 : .62f + noise(97 + i) * .44f, COLORS[i % COLORS.length]);
         }
     }
 
-    private void burst(AsciiFrame out, float x, float y, float age, int n, float scale) {
-        int accent = COLORS[n % COLORS.length];
+    // Two comet tails wrap behind and in front of the moving ball, then burst on either side.
+    void orbit(AsciiFrame out, Scene s, float cy, long elapsed, boolean front) {
+        if (orbitStart < 0) return;
+        float age = (elapsed - orbitStart) / 1000f;
+        if (age < 0 || age > ORBIT_TIME + 2.45f) return;
+        for (int side = 0; side < 2; side++) {
+            int accent = COLORS[side];
+            if (!front && age >= ORBIT_TIME) {
+                float x = (s.center + (side == 0 ? 1 : -1) * s.radius * 1.1f) / out.cols;
+                if (burstY < 0) burstY = (cy - .8f * s.radius / AsciiFrame.ASPECT) / out.rows;
+                burst(out, x, burstY, age - ORBIT_TIME, 30 + side, .92f, accent);
+            }
+            for (int i = 40; i >= 0; i--) {
+                float t = (age - i * .012f) / ORBIT_TIME;
+                if (t < 0 || t > 1) continue;
+                float a = (2 * t + side * .5f) * TAU;
+                float depth = sin(a);
+                if ((depth >= 0) != front) continue;
+                float dy = .8f - 1.6f * t + .3f * depth;
+                int x = s.center + Math.round(1.1f * s.radius * cos(a));
+                int y = Math.round(cy + dy * s.radius / AsciiFrame.ASPECT);
+                if (front && i < 23) {
+                    out.put(x, y - 1, ' ', 0);
+                    out.put(x, y + 1, ' ', 0);
+                }
+                char mark = i == 0 ? '*' : i < 5 ? '@' : i < 12 ? 'o' : i < 24 ? '+' : ':';
+                out.put(x, y, mark, i == 0 ? 0xfffdec : light(accent, 1 - i / 48f));
+            }
+        }
+    }
+
+    private void burst(AsciiFrame out, float x, float y, float age, int n, float scale, int accent) {
         float cx = x * out.cols, cy = y * out.rows;
         float r = Math.min(19, out.cols * .287f) * scale;
         if (age < 0) {
@@ -99,8 +155,9 @@ final class Fireworks {
             int x = Math.round(out.cols * noise(i * 177) + 3 * sin(a * 1.92f + i));
             int y = Math.round(out.rows * (a * (.099f + .12f * noise(i * 81)) - .06f));
             if (y > s.landing) continue;
+            int[] palette = s.clock.midnight ? BELLS : COLORS;
             out.put(x, y, CONFETTI.charAt((i + (int)(a * 3)) % CONFETTI.length()),
-                    light(COLORS[i % COLORS.length], sat((17 - t) * .5f) * .73f));
+                    light(palette[i % palette.length], sat((17 - t) * .5f) * .73f));
         }
     }
 }

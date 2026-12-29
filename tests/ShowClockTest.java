@@ -8,96 +8,66 @@ public final class ShowClockTest {
     private static final ZoneId UTC = ZoneId.of("UTC");
     private static final ZoneId CHICAGO = ZoneId.of("America/Chicago");
     private static final ZoneId KATHMANDU = ZoneId.of("Asia/Kathmandu");
+    private static final ShowClock clock = new ShowClock();
 
     public static void main(String[] args) {
-        testReplay();
-        testRealNewYear(UTC);
-        testRealNewYear(CHICAGO);
-        testRealNewYear(KATHMANDU);
-        testTimeChanges();
-        testCalendarChanges();
-        System.out.println("ShowClock tests passed.");
-    }
-
-    private static void testReplay() {
-        ShowClock clock = new ShowClock();
-        long replay = Instant.parse("2026-09-13T18:00:00Z").toEpochMilli();
-
-        expect(clock, UTC, replay - 10_001, 2027, 0, 21.999f, 0);
-        expect(clock, UTC, replay - 10_000, 2027, 10, -10, 0);
-        expect(clock, UTC, replay - 5_000, 2027, 5, -5, 0.5f);
-        expect(clock, UTC, replay - 1, 2027, 1, -0.001f, 1);
-        expect(clock, UTC, replay, 2027, 0, 0, 1);
-        expect(clock, UTC, replay + 11_999, 2027, 0, 11.999f, 1);
-        expect(clock, UTC, replay + 12_000, 2027, 0, 12, 1);
-        expect(clock, UTC, replay + 14_500, 2027, 0, 14.5f, 0.5f);
-        expect(clock, UTC, replay + 17_000, 2027, 0, 17, 0);
-        expect(clock, UTC, replay + 21_999, 2027, 0, 21.999f, 0);
-        expect(clock, UTC, replay + 22_000, 2027, 10, -10, 0);
-        expect(clock, UTC, replay + 32_000, 2027, 0, 0, 1);
-    }
-
-    private static void testRealNewYear(ZoneId zone) {
-        ShowClock clock = new ShowClock();
-        long midnight = LocalDate.of(2027, 1, 1).atStartOfDay(zone).toInstant().toEpochMilli();
-
-        expect(clock, zone, midnight - 96_000, 2027, 0, 0, 1);
-        expect(clock, zone, midnight - 74_001, 2027, 0, 21.999f, 0);
-        expect(clock, zone, midnight - 74_000, 2027, 0, 21.999f, 0);
-        expect(clock, zone, midnight - 60_001, 2027, 0, 21.999f, 0);
-        expect(clock, zone, midnight - 60_000, 2027, 60, -60, 0);
-        expect(clock, zone, midnight - 59_001, 2027, 60, -59.001f, 0);
-        expect(clock, zone, midnight - 59_000, 2027, 59, -59, 0);
-        expect(clock, zone, midnight - 10_001, 2027, 11, -10.001f, 0);
-        expect(clock, zone, midnight - 10_000, 2027, 10, -10, 0);
-        expect(clock, zone, midnight - 2_500, 2027, 3, -2.5f, 0.84375f);
-        expect(clock, zone, midnight - 1, 2027, 1, -0.001f, 1);
-        expect(clock, zone, midnight, 2027, 0, 0, 1);
-        expect(clock, zone, midnight + 14_500, 2027, 0, 14.5f, 0.5f);
-        expect(clock, zone, midnight + 22_000, 2027, 10, -10, 0);
-    }
-
-    private static void testTimeChanges() {
-        ShowClock clock = new ShowClock();
-        long midnight = Instant.parse("2027-01-01T00:00:00Z").toEpochMilli();
-
-        expect(clock, UTC, midnight - 42_000, 2027, 42, -42, 0);
-        expect(clock, CHICAGO, midnight - 42_000, 2027, 10, -10, 0);
-        expect(clock, UTC, midnight + 5_000, 2027, 0, 5, 1);
-        expect(clock, UTC, midnight - 15_000, 2027, 15, -15, 0);
-
-        long springForward = Instant.parse("2026-03-08T08:00:00Z").toEpochMilli();
-        expect(clock, CHICAGO, springForward - 1_000, 2026, 1, -1, 0.972f);
-        expect(clock, CHICAGO, springForward, 2026, 0, 0, 1);
-
-        long fallBack = Instant.parse("2026-11-01T07:00:00Z").toEpochMilli();
-        expect(clock, CHICAGO, fallBack - 1_000, 2027, 0, 15, 0.352f);
-        expect(clock, CHICAGO, fallBack, 2027, 0, 16, 0.104f);
-    }
-
-    private static void testCalendarChanges() {
-        ShowClock clock = new ShowClock();
-        long july = Instant.parse("2027-07-01T00:00:00Z").toEpochMilli();
-
-        expect(clock, UTC, july - 1, 2027, 1, -0.001f, 1);
-        expect(clock, UTC, july, 2028, 0, 0, 1);
-        expect(clock, CHICAGO, july, 2027, 0, 0, 1);
-
-        long leapDayEnd = Instant.parse("2028-03-01T00:00:00Z").toEpochMilli();
-        expect(clock, UTC, leapDayEnd - 1_000, 2028, 1, -1, 0.972f);
-        expect(clock, UTC, leapDayEnd, 2028, 0, 0, 1);
-    }
-
-    private static void expect(ShowClock clock, ZoneId zone, long millis, int year,
-            int countdown, float seconds, float drop) {
-        clock.update(millis, zone);
-        if (clock.year != year || clock.countdown != countdown
-                || Math.abs(clock.seconds - seconds) > 0.00001f
-                || Math.abs(clock.drop - drop) > 0.00001f) {
-            throw new AssertionError(Instant.ofEpochMilli(millis) + " in " + zone
-                    + " expected " + year + ", " + countdown + ", " + seconds + ", " + drop
-                    + " but got " + clock.year + ", " + clock.countdown + ", "
-                    + clock.seconds + ", " + clock.drop);
+        for (ZoneId zone : new ZoneId[] {UTC, CHICAGO, KATHMANDU}) {
+            long jan = LocalDate.of(2027, 1, 1).atStartOfDay(zone).toInstant().toEpochMilli();
+            for (int minute = -1440; minute <= 1440; minute++) {
+                long zero = jan + minute * 60_000L;
+                clock.update(zero - 5_000, zone, true);
+                check(clock.countdown == 5 && clock.drop == .5f && clock.readout.endsWith(":55"));
+                clock.update(zero, zone, true);
+                check(clock.drop == 1 && clock.seconds == 0 && clock.readout.endsWith(":00"));
+                check(clock.midnight == (minute % 1440 == 0));
+                check(clock.newYear == (minute == 0));
+            }
+            expect(jan - 60_000, zone, true, "23:59:00", 60, 1);
+            expect(jan - 39_125, zone, true, "23:59:20", 40, 0);
+            expect(jan - 10_000, zone, false, "11:59:50 PM", 10, 0);
+            expect(jan - 2_500, zone, false, "11:59:57 PM", 3, .84375f);
+            expect(jan - 1, zone, true, "23:59:59", 1, 1);
+            expect(jan, zone, true, "00:00:00", 0, 1);
+            expect(jan, zone, false, "12:00:00 AM", 0, 1);
+            check(clock.year == 2027 && clock.gold == 1);
+            expect(jan + 14_500, zone, true, "00:00:14", 0, .5f);
+            expect(jan + 17_000, zone, true, "00:00:17", 0, 0);
+            check(!clock.midnight && clock.gold == 0);
+            expect(jan + 32_000, zone, false, "12:00:32 AM", 0, 0);
+            expect(jan + 43_200_000, zone, false, "12:00:00 PM", 0, 1);
+            check(!clock.midnight && clock.gold == 0);
+            expect(jan + 86_400_000, zone, false, "12:00:00 AM", 0, 1);
+            check(clock.midnight && !clock.newYear);
         }
+
+        long t = epoch("2027-01-01T00:00:00Z");
+        expect(t, UTC, true, "00:00:00", 0, 1);
+        expect(t, CHICAGO, false, "6:00:00 PM", 0, 1);
+        check(!clock.midnight);
+        expect(t, KATHMANDU, true, "05:45:00", 0, 1);
+        expect(t - 1_750, UTC, true, "23:59:58", 2, .91884375f);
+        long spring = epoch("2026-03-08T08:00:00Z");
+        expect(spring - 1_000, CHICAGO, true, "01:59:59", 1, .972f);
+        expect(spring, CHICAGO, true, "03:00:00", 0, 1);
+        long fall = epoch("2026-11-01T07:00:00Z");
+        expect(fall - 1_000, CHICAGO, true, "01:59:59", 1, .972f);
+        expect(fall, CHICAGO, true, "01:00:00", 0, 1);
+        expect(epoch("2028-02-29T00:00:00Z"), UTC, true, "00:00:00", 0, 1);
+        check(clock.year == 2028);
+        expect(epoch("2028-07-01T00:00:00Z"), UTC, true, "00:00:00", 0, 1);
+        check(clock.year == 2029);
+        System.out.println("Clock tests passed across 8,643 minute boundaries, time zones and DST.");
+    }
+
+    private static long epoch(String stamp) { return Instant.parse(stamp).toEpochMilli(); }
+
+    private static void expect(long millis, ZoneId zone, boolean use24, String time, int countdown, float drop) {
+        clock.update(millis, zone, use24);
+        check(clock.readout.equals(time) && clock.countdown == countdown
+                && Math.abs(clock.drop - drop) < .00001f);
+    }
+
+    private static void check(boolean ok) {
+        if (!ok) throw new AssertionError(clock.readout + " countdown " + clock.countdown + " drop " + clock.drop);
     }
 }

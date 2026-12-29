@@ -9,7 +9,7 @@ final class Crystal {
             0x49ffff, 0x29dcff, 0x5295ff, 0xac79ff, 0xff60bd, 0xff7693, 0xffcb54
     };
 
-    void draw(AsciiFrame out, int cx, float cy, float radius, float t, float flash) {
+    void draw(AsciiFrame out, int cx, float cy, float radius, float t, float flash, float gold) {
         float spin = t * TAU / 16;
         float tilt = .27f * sin(t * TAU / 20);
         float ct = cos(tilt), st = sin(tilt);
@@ -45,6 +45,10 @@ final class Crystal {
                 hue = Math.max(0, Math.min(HUES.length - 1.001f, hue));
                 int key = (int)hue;
                 int color = mix(HUES[key], HUES[key + 1], hue - key);
+                if (gold > 0) {
+                    float sparkle = .5f + .5f * cos(4 * lon + 7 * lat - t * TAU);
+                    color = mix(color, mix(0xff8435, 0xffea82, sparkle), gold);
+                }
                 float specular = .75f * glint + .52f * fleck + .29f * shine;
                 color = mix(color, 0xfff8fc, specular);
                 color = mix(color, 0xffdf91, flash * .9f);

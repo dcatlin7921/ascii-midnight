@@ -121,7 +121,12 @@ final class Sprites {
                 char ch = frame.text[j];
                 if (ch == ' ') continue;
                 float cx = (x + .5f) * pitch, cy = top + (y + .5f) * spacing;
-                glyph(ch, cx - side * .5f, cy - side * .5f, side, 0xff000000 | frame.rgb[j]);
+                float size = side;
+                if (j >= frame.clockStart && j < frame.clockEnd) {
+                    cx -= (frame.clockEnd - j - .5f) * pitch * (frame.clockScale - 1);
+                    size *= frame.clockScale;
+                }
+                glyph(ch, cx - size * .5f, cy - size * .5f, size, 0xff000000 | frame.rgb[j]);
             }
         }
         flush();

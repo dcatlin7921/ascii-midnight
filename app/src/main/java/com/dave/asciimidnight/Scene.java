@@ -12,8 +12,6 @@ final class Scene {
     private final Fireworks fireworks = new Fireworks();
     private final Skyline city = new Skyline();
     private final Marquee sign = new Marquee();
-    private ZoneId zone;
-    private long checkedZone;
     private AsciiFrame screen;
     int center, landing;
     float radius, seconds;
@@ -23,33 +21,32 @@ final class Scene {
         screen = new AsciiFrame(w, h);
         center = screen.cols / 2;
         landing = Math.round(.605f * screen.rows);
-        radius = Math.min(21.25f, .25f * screen.rows);
+        radius = Math.min(18.75f, .22f * screen.rows);
     }
 
-    void tap(float px, float py, long now) {
-        if (screen != null) fireworks.tap(px / screen.width, py / screen.height, now);
+    void tap(float px, float py, long elapsed, boolean pair) {
+        if (screen != null) fireworks.tap(px / screen.width, py / screen.height, elapsed, pair);
     }
 
-    AsciiFrame render(long now) {
-        if (zone == null || now < checkedZone || now - checkedZone >= 1000) {
-            zone = ZoneId.systemDefault();
-            checkedZone = now;
-        }
-        clock.update(now, zone);
+    AsciiFrame render(long now, ZoneId zone, boolean use24Hour, long elapsed) {
+        clock.update(now, zone, use24Hour);
         // The light cycles use a bounded wall-clock phase to retain sub-second precision.
         seconds = Math.floorMod(now, 640_000L) * .001f;
         float halfHeight = radius / AsciiFrame.ASPECT;
-        float start = screen.rows * .108f + halfHeight;
+        float start = screen.rows * .128f + halfHeight;
         float y = start + (landing - 1 - halfHeight - start) * clock.drop;
         float flash = clock.seconds < 0 ? 0 : sat(1 - clock.seconds * 1.35f);
         screen.clear();
         city.sky(screen, this, flash);
-        fireworks.sky(screen, this, now);
+        fireworks.sky(screen, this, elapsed);
         city.buildings(screen, this);
         fireworks.confetti(screen, this);
         sign.tower(screen, this);
-        ball.draw(screen, center, y, radius, seconds, flash);
+        fireworks.orbit(screen, this, y, elapsed, false);
+        ball.draw(screen, center, y, radius, seconds, flash, clock.gold);
+        fireworks.orbit(screen, this, y, elapsed, true);
         sign.board(screen, this, flash);
+        sign.digitalClock(screen, clock.readout);
         return screen;
     }
 
