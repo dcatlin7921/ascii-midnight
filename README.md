@@ -4,7 +4,7 @@ A ball of moving text drops over a skyline of pipes, slashes and punctuation. At
 
 Every frame is a [grid of printable ASCII](app/src/main/java/com/dave/asciimidnight/AsciiFrame.java). The rotating ball uses the weight of individual characters to show light and shadow. Follow the `@` and `#` highlights, then watch them fade through `+`, `:` and `.` as they turn away from the light. The same text can be printed in a terminal.
 
-**[Latest published APK](https://github.com/dcatlin7921/ascii-midnight/releases/latest)** · [Build from source](#build)
+**[Download the signed APK](https://github.com/dcatlin7921/ascii-midnight/releases/download/v1.1.0/ASCII-Midnight-1.1.0.apk)** · [Release notes and checksum](https://github.com/dcatlin7921/ascii-midnight/releases/tag/v1.1.0) · [Build from source](#build)
 
 <img src="app/src/main/res/drawable-nodpi/midnight_preview.webp" alt="An ASCII sphere, two fireworks and a large 2027 made from number signs" width="248"> <img src="preview/drop.webp" alt="The last ten seconds of the ball drop and the fireworks at midnight" width="309">
 
